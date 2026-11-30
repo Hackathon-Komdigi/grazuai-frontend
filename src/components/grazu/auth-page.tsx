@@ -9,7 +9,7 @@ import { grazuApiConfigured, grazuRequest, signInGrazu, type GrazuSession } from
 import { safeAuthReturn } from "@/lib/auth-return";
 import { consumeOrganizationInvitationReturn } from "@/lib/invitation-continuation";
 import { useQueryClient } from "@tanstack/react-query";
-import governance from "@/assets/auth-governance.jpg";
+import governance from "@/assets/auth-governance.png";
 
 const emailSchema = z.string().trim().email("Masukkan alamat email yang valid.").max(255);
 const formSchema = z.object({
