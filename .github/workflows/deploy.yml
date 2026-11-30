@@ -1,0 +1,78 @@
+name: Deploy frontend
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - '**/*.yml'
+      - '**/*.yaml'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'bun.lock'
+      - 'bunfig.toml'
+      - '.npmrc'
+      - '*.config.*'
+      - 'tsconfig*.json'
+      - 'components.json'
+      - '**/Dockerfile*'
+      - '.dockerignore'
+      - '.github/workflows/deploy.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: grazuai-frontend-main
+  cancel-in-progress: false
+
+env:
+  DEPLOY_ROOT: ${{ vars.GRAZU_DEPLOY_ROOT || '/srv/grazuai' }}
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, linux, iZk1a2m3h05isahk0irkflZ]
+    timeout-minutes: 30
+    outputs:
+      image_tag: ${{ steps.image.outputs.tag }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Build frontend image
+        id: image
+        run: |
+          tag="ci-${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          docker build --tag "grazuai-frontend:$tag" .
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: build
+    runs-on: [self-hosted, linux, iZk1a2m3h05isahk0irkflZ]
+    timeout-minutes: 25
+    env:
+      IMAGE_TAG: ${{ needs.build.outputs.image_tag }}
+    steps:
+      - name: Update frontend
+        shell: bash
+        run: |
+          state_dir="$DEPLOY_ROOT/.grazuai-deploy"
+          infra_dir="$DEPLOY_ROOT/grazuai-infra"
+          mkdir -p "$state_dir"
+          exec 9>"$state_dir/deploy.lock"
+          flock -w 900 9
+
+          compose_file="$state_dir/docker-compose.yml"
+          if [[ ! -f "$compose_file" ]]; then
+            compose_file="$infra_dir/docker-compose.yml"
+          fi
+          compose=(docker compose --project-name saas-dev --project-directory "$infra_dir" -f "$compose_file")
+          "${compose[@]}" config --quiet
+
+          frontend_image=$("${compose[@]}" config --no-env-resolution --format json |
+            jq -er '.services["grazuai-frontend"].image')
+          docker image tag "grazuai-frontend:$IMAGE_TAG" "$frontend_image"
+          "${compose[@]}" up -d --no-deps --no-build --pull never --wait --wait-timeout 180 grazuai-frontend
