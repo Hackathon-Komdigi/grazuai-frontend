@@ -34,11 +34,16 @@ env:
 jobs:
   build:
     if: github.ref == 'refs/heads/main'
-    runs-on: [self-hosted, linux, iZk1a2m3h05isahk0irkflZ]
+    runs-on: [self-hosted, linux, "${{ vars.GRAZU_RUNNER_LABEL || 'x64' }}"]
     timeout-minutes: 30
     outputs:
       image_tag: ${{ steps.image.outputs.tag }}
     steps:
+      - name: Verify deployment runner
+        if: runner.name != 'iZk1a2m3h05isahk0irkflZ'
+        run: |
+          echo '::error::This job requires the iZk1a2m3h05isahk0irkflZ runner.'
+          exit 1
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           persist-credentials: false
@@ -51,11 +56,16 @@ jobs:
 
   deploy:
     needs: build
-    runs-on: [self-hosted, linux, iZk1a2m3h05isahk0irkflZ]
+    runs-on: [self-hosted, linux, "${{ vars.GRAZU_RUNNER_LABEL || 'x64' }}"]
     timeout-minutes: 25
     env:
       IMAGE_TAG: ${{ needs.build.outputs.image_tag }}
     steps:
+      - name: Verify deployment runner
+        if: runner.name != 'iZk1a2m3h05isahk0irkflZ'
+        run: |
+          echo '::error::This job requires the iZk1a2m3h05isahk0irkflZ runner.'
+          exit 1
       - name: Update frontend
         shell: bash
         run: |
