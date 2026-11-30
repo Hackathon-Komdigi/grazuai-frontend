@@ -1,0 +1,10 @@
+.git/
+.qoder/
+.ipynb_checkpoints/
+.tanstack/
+.wrangler/
+.output/
+node_modules/
+*.log
+.env
+.env.*

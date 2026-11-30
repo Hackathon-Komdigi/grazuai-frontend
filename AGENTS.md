@@ -1,0 +1,13 @@
+# AGENTS.md
+- Go backend lives in sibling ../grazuai-backend (chi, pgxpool, golang-migrate, slog); the frontend never imports from it — keeps server secrets out of bundles.
+- All backend tables and migration bookkeeping live in PostgreSQL schema `grazu` — the database is shared with other apps.
+- `updated_at` is maintained by the `grazu.set_updated_at()` trigger, not app code — one consistent strategy.
+- Migrations never run on API startup; use `cmd/migrate` explicitly — avoids surprise changes to the shared DB.
+- Platform roles (grazu.user_roles) are separate from organization memberships — membership must not imply platform privileges.
+- Regulatory provenance uses version-scoped composite foreign keys and explicit ownership columns — prevents cross-version artifacts, chunks, jobs, and vector mappings.
+- Regulatory file identity is protected by a database trigger while processing status remains mutable — preserves immutable upload history independently of processing.
+- Regulatory ingestion schema stores only stable object references and vector mapping metadata, not vector values — processing services remain outside database migrations.
+- Regulatory uploads run in the standalone Go API with a PostgreSQL-leased worker and existing platform-superadmin authorization — avoids Celery dependence and organization-derived privileges.
+- Processing activates an index only after named dense/sparse vectors pass Qdrant readback; failed replacements retain the prior active pointers — prevents exposing partial indexes.
+- Regulatory metadata admin routes (/api/v1/admin/regulatory/*) authorize by permission codes (policy.*), not role names — lets grants change without code edits.
+- Connected policy metadata uses the standalone Go API configured by public `VITE_GRAZU_API_URL`, bearer sessions from real sign-in, and `/me` permissions; demo roles never authorize its queries or controls.
